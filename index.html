@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plant 3D Pengolahan Timah Aluvial Laut</title>
+<meta name="claude:search" content="Model 3D interaktif tata letak pengolahan timah aluvial laut: kapal isap dengan revolving screen, distribution box, dan jig di laut, lalu pabrik darat dengan ore bin, shaking table, thickener, rotary dryer, high tension separator, dan magnetic separator. Pengguna memutar, memperbesar, dan terbang ke tiap area. Gaya maket digital pastel dengan label alat, alur proses beranimasi, mode malam, dan fasilitas pendukung.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maket digital pabrik, tenang dan teknis
+   IDEA: diorama plant pengolahan timah yang bisa dijelajahi seperti model presentasi EPC
+   PICTURE: kanvas 3D penuh layar, label area dan alat melayang di atas model
+   COLOUR and TYPE: latar hijau abu pucat, alat berwarna pastel jenuh, label gelap; IBM Plex Sans
+   LAYOUT: kanvas penuh, kartu judul kiri atas, daftar area kanan, panel info kiri bawah */
+:root{color-scheme:light;--ink:#1d252c;--card:#ffffff;--chip:#1c262f;--acc:#d8684b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#dfe4dc;color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,"Segoe UI",sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;background:var(--chip);color:#fff;font-weight:600;font-size:11px;line-height:1.2;padding:3px 6px;border-radius:3px;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 1px 3px #0004;will-change:transform}
+.lb.area{font-size:15px;padding:6px 11px;border-radius:4px;background:#17212a}
+.lb:hover{background:var(--acc)}
+.card{position:fixed;background:var(--card);border-radius:10px;box-shadow:0 6px 24px #0002}
+.hd{left:16px;top:16px;padding:12px 16px;max-width:360px}
+.hd b{display:block;font-size:17px;line-height:1.25}
+.hd span{font-size:13px;color:#56616b}
+#info{left:16px;bottom:16px;width:min(440px,calc(100vw - 32px));padding:16px 18px;max-height:45vh;overflow:auto}
+#info h2{margin:0 0 4px;font-size:18px;line-height:1.25}
+#info .ar{font-size:12.5px;color:#6b7680;margin-bottom:6px}
+#info p{margin:0 0 6px}
+#info ul{margin:4px 0 0;padding-left:18px}
+#info li{margin:2px 0}
+#nav{position:fixed;right:16px;top:16px;display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 32px);overflow:auto;padding:2px}
+#nav button,.tools button{font:600 13px/1.2 inherit;font-family:inherit;border:0;border-radius:7px;padding:9px 12px;min-height:38px;text-align:left;background:#fffffff0;color:var(--ink);box-shadow:0 2px 8px #0002;cursor:pointer}
+#nav button.on{background:var(--chip);color:#fff}
+#nav button:focus-visible,.tools button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tools{position:fixed;left:16px;top:96px;display:flex;gap:6px;flex-wrap:wrap}
+.tools button.on{background:var(--acc);color:#fff}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:16px;color:#3b4650;background:#dfe4dc;z-index:5}
+.hint{position:fixed;right:16px;bottom:16px;font-size:12px;color:#55606a;background:#ffffffc0;padding:6px 10px;border-radius:6px}
+@media(max-width:760px){
+ #nav{top:auto;bottom:0;right:0;left:0;flex-direction:row;overflow-x:auto;padding:8px;max-height:none;background:#ffffffd0}
+ #nav button{flex:none}
+ #info{bottom:66px;max-height:32vh;font-size:14px}
+ .hd{max-width:calc(100vw - 32px)}
+ .hint{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div class="card hd"><b>Plant Pengolahan Timah Aluvial Laut</b><span>Layout 3D · kapal isap offshore &amp; pabrik darat (washing &amp; mineral dressing)</span></div>
+<div class="tools"><button id="tour" type="button">Tur otomatis</button><button id="lbl" type="button" class="on">Label alat</button><button id="flw" type="button">Label alur</button><button id="ngt" type="button">Mode malam</button></div>
+<nav id="nav" aria-label="Area pabrik"></nav>
+<div class="card" id="info"><h2>Plant layout 3D</h2><div class="ar">Klik area di kanan, atau klik alat untuk detail.</div><p>Alur: kapal isap → revolving screen → distribution box → jig (tailing pasir ke laut) → tongkang → dermaga → ore bin → shaking table → thickener → rotary dryer → high tension separator → MIMS konduktor &amp; MIMS non-konduktor → bunker konsentrat timah &amp; tailing mineral ikutan.</p></div>
+<div class="hint">Seret: putar · Klik kanan/dua jari: geser · Gulir: zoom</div>
+<div id="load">Memuat model 3D…</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+if(!window.THREE||!THREE.OrbitControls){$('#load').textContent='Gagal memuat three.js. Periksa koneksi internet lalu muat ulang halaman.';throw new Error('three missing')}
+const PI=Math.PI;
+const C={steel:0x8d98a3,steel2:0xb3bbc2,dark:0x4a5058,conc:0xd3d1c9,yel:0xe8c13a,belt:0x2e3236,mot:0x2f63c4,motD:0x234a96,grate:0xa2a9b0,col:0x6ba5c9,mill:0xd8684b,millD:0xa4462f,jaw:0x3c8db4,jaw2:0x2f7396,cone:0x6cb6d8,scr:0x58c39a,flot:0x4dbb94,flotD:0x3a9476,white:0xefefeb,red:0xc8414d,ore:0xb59f82,rock:0x8f8476,res:0xd9c283,resD:0xc4a865,grass:0xc5d4a8,asph:0x878d94,water:0x5c97a2,roof:0x9db3c3,wall:0xe8e6e0,glass:0x3b4a59,copper:0xc47a3a,cream:0xece6cf,pipeO:0xe2a23a,pipeB:0x4f93d1,pipeR:0xd34d48,pipeG:0x55bfae,tire:0x2a2d31,truck:0xe9c12f,tree:0x86c271,palm:0x6fae5b,trunk:0x8a6a48,fp:0x5fb35a,pad:0xebeae4};
+
+/* ---------- renderer ---------- */
+const cv=$('#c');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xdfe4dc);scene.fog=new THREE.Fog(0xdfe4dc,650,1700);
+const cam=new THREE.PerspectiveCamera(38,1,1,4000);
+const ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.maxPolarAngle=1.42;ctl.minDistance=12;ctl.maxDistance=1100;ctl.screenSpacePanning=false;
+const hemi=new THREE.HemisphereLight(0xffffff,0xaeb89e,.62);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,.62);sun.position.set(-170,300,170);sun.target.position.set(0,0,0);
+sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-280,right:280,top:220,bottom:-220,near:20,far:900});
+sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.5;scene.add(sun,sun.target);
+
+/* ---------- primitives ---------- */
+const MC={};
+const mat=(c,o)=>{const k=c+(o?JSON.stringify(o):'');return MC[k]||(MC[k]=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.78,metalness:.04},o||{})))};
+const GB=new THREE.BoxGeometry(1,1,1),GC=new THREE.CylinderGeometry(1,1,1,28),GS=new THREE.SphereGeometry(1,20,14),GI=new THREE.IcosahedronGeometry(1,1),GD=new THREE.DodecahedronGeometry(1,0);
+const FG={},TG={};
+const frG=(rt,rb,seg)=>{const k=rt+'_'+rb+'_'+seg;return FG[k]||(FG[k]=new THREE.CylinderGeometry(rt,rb,1,seg))};
+const torG=(r,t)=>{const k=r+'_'+t;return TG[k]||(TG[k]=new THREE.TorusGeometry(r,t,10,40))};
+function tFr(w0,d0,w1,d1){const g=new THREE.BoxGeometry(1,1,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const t=p.getY(i)>0;p.setX(i,Math.sign(p.getX(i))*(t?w1:w0)/2);p.setZ(i,Math.sign(p.getZ(i))*(t?d1:d0)/2)}g.computeVertexNormals();return g}
+let CUR=scene;
+function mesh(g,c){const m=new THREE.Mesh(g,typeof c==='object'?c:mat(c));m.castShadow=true;m.receiveShadow=true;CUR.add(m);return m}
+function B(x,y,z,w,h,d,c,ry){const m=mesh(GB,c);m.scale.set(w,h,d);m.position.set(x,y+h/2,z);if(ry)m.rotation.y=ry;return m}
+function Cy(x,y,z,r,h,c){const m=mesh(GC,c);m.scale.set(r,h,r);m.position.set(x,y+h/2,z);return m}
+function Cx(x,y,z,r,l,c){const m=mesh(GC,c);m.scale.set(r,l,r);m.position.set(x,y,z);m.rotation.z=PI/2;return m}
+function Cz(x,y,z,r,l,c){const m=mesh(GC,c);m.scale.set(r,l,r);m.position.set(x,y,z);m.rotation.x=PI/2;return m}
+function Fr(x,y,z,rt,rb,h,c,seg){const m=mesh(frG(rt,rb,seg||28),c);m.scale.y=h;m.position.set(x,y+h/2,z);return m}
+function FrX(x,y,z,rp,rn,l,c){const m=mesh(frG(rp,rn,28),c);m.scale.y=l;m.rotation.z=-PI/2;m.position.set(x,y,z);return m}
+function Q(x,y,z,w0,d0,w1,d1,h,c){const m=mesh(tFr(w0,d0,w1,d1),c);m.scale.y=h;m.position.set(x,y+h/2,z);return m}
+function Sp(x,y,z,r,c){const m=mesh(GS,c);m.scale.setScalar(r);m.position.set(x,y,z);return m}
+function Tor(x,y,z,r,t,c,rx,ry){const m=mesh(torG(r,t),c);m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,0);return m}
+const UP=new THREE.Vector3(0,1,0);
+function Seg(a,b,r,c){const A=new THREE.Vector3(a[0],a[1],a[2]),Bv=new THREE.Vector3(b[0],b[1],b[2]),d=Bv.clone().sub(A),L=d.length();const m=mesh(GC,c);m.scale.set(r,L,r);m.position.copy(A).add(Bv).multiplyScalar(.5);m.quaternion.setFromUnitVectors(UP,d.normalize());return m}
+function Pipe(p,r,c){for(let i=0;i<p.length-1;i++)Seg(p[i],p[i+1],r,c);for(let i=1;i<p.length-1;i++)Sp(p[i][0],p[i][1],p[i][2],r*1.18,c)}
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+const PICK=[],SPIN=[],TICK=[];
+function G(x,z,ry,info,fn){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry||0;const p=CUR;CUR=g;fn(g);CUR=p;p.add(g);if(info){g.userData.info=info;PICK.push(g)}return g}
+
+/* ---------- labels ---------- */
+const LB=[],lbBox=$('#labels');
+function label(t,x,y,z,kind,info){const d=document.createElement('div');d.className='lb '+kind;d.textContent=t;lbBox.appendChild(d);const o={d,p:new THREE.Vector3(x,y,z),kind,info};d.addEventListener('click',e=>{e.stopPropagation();if(kind==='area')goArea(info.id);else{showInfo(info);flyTo(o.p,28)}});LB.push(o);return o}
+function U(name,area,desc,x,z,ly,fn,ry){const info={t:name,a:area,d:desc};const g=G(x,z,ry,info,fn);g.userData.lbl=label(name,x,ly,z,'eq',info);return g}
+
+/* ---------- reusable parts ---------- */
+function motor(x,y,z,ax,s){s=s||1;const r=.42*s,l=1.2*s,F=ax==='z'?Cz:Cx;F(x,y,z,r,l,C.mot);
+ for(let i=-2;i<=2;i++){const o=i*l*.2;if(ax==='z')Cz(x,y,z+o,r*1.13,.07*s,C.motD);else Cx(x+o,y,z,r*1.13,.07*s,C.motD)}
+ if(ax==='z')Cz(x,y,z-l/2-.12*s,r*.5,.25*s,C.dark);else Cx(x-l/2-.12*s,y,z,r*.5,.25*s,C.dark);
+ B(x,y-r-.14*s,z,ax==='z'?r*1.7:l*.9,.14*s,ax==='z'?l*.9:r*1.7,C.dark)}
+function rail(x1,z1,x2,z2,y,c){c=c||C.yel;const L=Math.hypot(x2-x1,z2-z1),n=Math.max(1,Math.round(L/1.8));
+ for(let i=0;i<=n;i++){const t=i/n,x=x1+(x2-x1)*t,z=z1+(z2-z1)*t;Seg([x,y,z],[x,y+1.1,z],.04,c)}
+ Seg([x1,y+1.1,z1],[x2,y+1.1,z2],.045,c);Seg([x1,y+.55,z1],[x2,y+.55,z2],.035,c)}
+function stair(x,z,h,ry){G(x,z,ry,null,()=>{const n=Math.ceil(h/.22),run=.26;for(let i=0;i<n;i++)B(0,i*h/n,i*run,1.1,.06,.3,C.grate);
+ Seg([-.6,0,0],[-.6,h,n*run],.07,C.steel);Seg([.6,0,0],[.6,h,n*run],.07,C.steel);
+ Seg([-.65,1.1,0],[-.65,h+1.1,n*run],.04,C.yel);Seg([.65,1.1,0],[.65,h+1.1,n*run],.04,C.yel)})}
+function platform(x,z,w,d,h,o){o=o||{};const nx=Math.max(1,Math.round(w/5)),nz=Math.max(1,Math.round(d/5));
+ for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){if(i&&i<nx&&j&&j<nz)continue;B(x-w/2+w*i/nx,0,z-d/2+d*j/nz,.32,h,.32,o.col||C.steel)}
+ B(x,h-.28,z-d/2,w,.28,.2,C.steel);B(x,h-.28,z+d/2,w,.28,.2,C.steel);B(x,h-.06,z,w,.06,d,C.grate);
+ if(o.rail!==false){const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2;rail(x0,z0,x1,z0,h);rail(x0,z1,x1,z1,h);rail(x0,z0,x0,z1,h);if(!o.open)rail(x1,z0,x1,z1,h)}}
+function ladder(x,z,h,ry){G(x,z,ry,null,()=>{Seg([-.25,0,0],[-.25,h,0],.04,C.yel);Seg([.25,0,0],[.25,h,0],.04,C.yel);for(let y=.3;y<h;y+=.35)Seg([-.25,y,0],[.25,y,0],.025,C.yel)})}
+function frame(x0,z0,x1,z1,h,c){c=c||C.col;const nx=Math.max(1,Math.round((x1-x0)/8)),nz=Math.max(1,Math.round((z1-z0)/8));
+ for(let i=0;i<=nx;i++)for(const z of [z0,z1]){const x=x0+(x1-x0)*i/nx;B(x,0,z,.5,h,.5,c)}
+ for(let j=1;j<nz;j++)for(const x of [x0,x1]){const z=z0+(z1-z0)*j/nz;B(x,0,z,.5,h,.5,c)}
+ for(const z of [z0,z1])B((x0+x1)/2,h-.5,z,x1-x0,.5,.45,c);for(const x of [x0,x1])B(x,h-.5,(z0+z1)/2,.45,.5,z1-z0,c);
+ for(let i=0;i<=nx;i++){const x=x0+(x1-x0)*i/nx;B(x,h-.45,(z0+z1)/2,.35,.4,z1-z0,c)}
+ const bx=(x1-x0)/nx;Seg([x0,0,z0],[x0+bx,h-.6,z0],.1,c);Seg([x0+bx,0,z0],[x0,h-.6,z0],.1,c);Seg([x1,0,z1],[x1-bx,h-.6,z1],.1,c);Seg([x1-bx,0,z1],[x1,h-.6,z1],.1,c)}
+function rocks(x,y,z,r,n,c){for(let i=0;i<n;i++){const a=rnd()*2*PI,d=rnd()*r;const m=mesh(GD,mat(c||C.rock,{flatShading:true}));const s=.35+rnd()*.6;m.scale.set(s,s*.8,s);m.position.set(x+Math.cos(a)*d,y+s*.4,z+Math.sin(a)*d);m.rotation.set(rnd()*3,rnd()*3,0)}}
+function pile(x,z,r,h,c){const m=Fr(x,0,z,.4,r,h,mat(c||C.ore,{flatShading:true}),11);m.rotation.y=rnd();
+ for(let i=0;i<26;i++){const a=rnd()*2*PI,f=.25+rnd()*.7,s=.5+rnd()*.7;const g=mesh(GD,mat(C.rock,{flatShading:true}));g.scale.set(s,s*.8,s);g.position.set(x+Math.cos(a)*r*f,h*(1-f)+.2,z+Math.sin(a)*r*f);g.rotation.set(rnd()*3,rnd()*3,0)}}
+const pipeInfo={t:'Pipa slurry & utilitas',a:'Sistem perpipaan',d:'Pipa oranye = slurry proses/tailing; biru = air proses & air baku; merah = air pemadam (hydrant); hijau-toska = air daur ulang.'};
+
+/* ---------- screen texture ---------- */
+const sc=document.createElement('canvas');sc.width=sc.height=64;const sx=sc.getContext('2d');sx.strokeStyle='#fff';sx.lineWidth=9;
+for(let i=0;i<=64;i+=32){sx.beginPath();sx.moveTo(i,0);sx.lineTo(i,64);sx.stroke();sx.beginPath();sx.moveTo(0,i);sx.lineTo(64,i);sx.stroke()}
+const stex=new THREE.CanvasTexture(sc);stex.wrapS=stex.wrapT=THREE.RepeatWrapping;stex.repeat.set(26,9);
+const screenMat=new THREE.MeshStandardMaterial({color:0x8f9aa4,map:stex,alphaMap:stex,alphaTest:.5,transparent:false,side:THREE.DoubleSide,roughness:.6,metalness:.3});
+const stex2=stex.clone();stex2.needsUpdate=true;stex2.repeat.set(12,6);
+const deckMat=new THREE.MeshStandardMaterial({color:0x6b757e,map:stex2,roughness:.7});
+
+/* ---------- conveyor ---------- */
+const convInfo=n=>({t:'Belt conveyor '+n,a:'Material handling',d:'Belt conveyor bertroughing dengan walkway satu sisi, handrail, pull-cord darurat, dan penopang trestle baja. Penggerak motor + gearbox di head pulley.'});
+function Conv(a,b,info,o){o=o||{};const w=o.w||1.0,ws=o.side||1;const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],hz=Math.hypot(dx,dz),L=Math.hypot(hz,dy);
+ const g=new THREE.Group();g.position.set(a[0],a[1],a[2]);g.rotation.order='YZX';g.rotation.y=Math.atan2(-dz,dx);g.rotation.z=Math.atan2(dy,hz);
+ const p=CUR;CUR=g;
+ B(L/2,-.6,0,L,.12,w+.8,C.dark);B(L/2,-.55,w/2+.35,L,.55,.12,C.yel);B(L/2,-.55,-(w/2+.35),L,.55,.12,C.yel);
+ B(L/2,-.1,0,L,.1,w,C.belt);for(let t=.6;t<L;t+=1.3)B(t,-.02,0,.07,.04,w,0x5a6066);
+ Cz(.2,-.15,0,.38,w+.3,C.steel);Cz(L-.2,-.15,0,.38,w+.3,C.steel);
+ B(L/2,-.62,ws*(w/2+1.0),L,.08,1.1,C.grate);rail(0,ws*(w/2+1.5),L,ws*(w/2+1.5),-.6);
+ motor(L-.3,-.15,-ws*(w/2+1.2),'z',.7);
+ if(o.load){const rs=[],n=Math.floor(L/1.1),lm=mat(o.load,{flatShading:true});for(let i=0;i<n;i++){const r=mesh(GD,lm),s=.16+rnd()*.14;r.scale.set(s*1.3,s,s);r.position.set(i*L/n,.08+s*.6,(rnd()-.5)*w*.5);r.rotation.set(rnd()*3,rnd()*3,0);r.castShadow=false;rs.push(r)}
+  TICK.push(t=>{for(let i=0;i<n;i++)rs[i].position.x=(i*L/n+t*1.6)%L})}
+ CUR=p;p.add(g);if(info){g.userData.info=info;PICK.push(g)}
+ const ux=dx/hz,uz=dz/hz,px=-uz,pz=ux,n=Math.floor(hz/7),e=w/2+.4;
+ for(let i=1;i<=n;i++){const t=i/(n+1),x=a[0]+dx*t,z=a[2]+dz*t,y=a[1]+dy*t-.7;if(y<.9)continue;
+  const p1=[x+px*e,0,z+pz*e],p2=[x-px*e,0,z-pz*e];Seg(p1,[p1[0],y,p1[2]],.13,C.steel);Seg(p2,[p2[0],y,p2[2]],.13,C.steel);
+  Seg([p1[0],y,p1[2]],[p2[0],y,p2[2]],.1,C.steel);if(y>3)Seg([p1[0],.3,p1[2]],[p2[0],y-.4,p2[2]],.06,C.steel)}
+ if(info)label(info.t.replace('Belt conveyor ',''),a[0]+dx*.5,a[1]+dy*.5+2.2,a[2]+dz*.5,'eq',info)}
+
+/* ---------- equipment ---------- */
+function mill(L,r,yc){
+ B(-L/2-1.3,0,0,1.8,yc-.7,3,C.conc);B(L/2+1.3,0,0,1.8,yc-.7,3,C.conc);
+ Cx(-L/2-1.3,yc,0,.75,1.3,C.steel);Cx(L/2+1.3,yc,0,.75,1.3,C.steel);
+ const s=new THREE.Group();s.position.set(0,yc,0);CUR.add(s);const p=CUR;CUR=s;
+ Cx(0,0,0,r,L,C.mill);FrX(L/2+.5,0,0,r*.42,r,1,C.mill);FrX(-L/2-.5,0,0,r,r*.42,1,C.mill);
+ Cx(L/2+1.3,0,0,r*.32,1.4,C.millD);Cx(-L/2-1.3,0,0,r*.32,1.4,C.millD);
+ Tor(L/2-.02,0,0,r+.05,.12,C.millD,0,PI/2);Tor(-L/2+.02,0,0,r+.05,.12,C.millD,0,PI/2);
+ const gx=L/2-1.3;Tor(gx,0,0,r+.28,.3,C.dark,0,PI/2);
+ for(let k=0;k<44;k++){const a=k/44*2*PI,t=mesh(GB,C.dark);t.scale.set(.55,.2,.24);t.position.set(gx,(r+.6)*Math.sin(a),(r+.6)*Math.cos(a));t.rotation.x=-a}
+ for(let i=0;i<Math.floor(L/1.3);i++)for(let k=0;k<8;k++){const a=k/8*2*PI+(i%2)*.4,t=mesh(GB,C.millD);t.scale.set(.22,.12,.22);t.position.set(-L/2+.8+i*1.3,(r+.03)*Math.sin(a),(r+.03)*Math.cos(a));t.rotation.x=-a}
+ CUR=p;SPIN.push({o:s,ax:'x',v:.5});
+ Cx(gx,yc-r*.55,r+.7,.5,.9,C.dark);Cx(gx+2.1,yc-r*.55,r+.7,.15,3.3,C.steel);
+ B(gx+4.2,0,r+.7,1.8,yc-r*.55+.8,1.8,0x6f7780);B(gx+7,0,r+.7,2.8,1.2,2.2,C.conc);motor(gx+7,1.2+.8,r+.7,'x',1.7);
+ B(-L/2-2.6,yc+r*.2,0,1.4,1.4,1.4,C.steel)}
+function trommel(){platform(0,0,12,6,6.8,{open:true});
+ Q(0,3.4,0,1.3,1.3,7,4,3.1,C.steel);
+ const s=new THREE.Group();s.position.set(0,8.4,0);CUR.add(s);const p=CUR;CUR=s;
+ const d=mesh(GC,screenMat);d.scale.set(1.45,8,1.45);d.rotation.z=PI/2;
+ Cx(0,0,0,.25,8.6,C.dark);for(const x of [-4,-2.8,2.8,4])Tor(x,0,0,1.55,.13,C.steel,0,PI/2);
+ for(let k=0;k<6;k++){const a=k/6*2*PI;Seg([-4,Math.sin(a)*1.47,Math.cos(a)*1.47],[4,Math.sin(a)*1.47,Math.cos(a)*1.47],.06,C.steel)}
+ CUR=p;SPIN.push({o:s,ax:'x',v:.8});
+ for(const x of [-2.8,2.8])for(const z of [-1,1]){Cx(x,8.4-1.55-.32,z*1.05,.32,.4,C.dark);B(x,6.8,z*1.05,.6,.8,.5,C.steel)}
+ motor(-3.9,7.5,2.3,'x',.8);B(-4.8,8.6,0,1.4,1.8,1.8,C.steel);
+ Seg([4.4,8.2,0],[9.2,5.6,0],.5,C.steel)}
+function cone(){B(0,0,0,4.6,1.2,4.6,C.conc);Cy(0,1.2,0,1.75,1.4,C.cone);Fr(0,2.6,0,1.3,1.8,1.1,C.cone);Cy(0,3.7,0,.9,.4,C.jaw);
+ B(0,3.9,0,3.6,.35,.45,C.dark);Fr(0,4.25,0,1.45,.8,1.1,C.steel);B(4.6,0,0,1.8,1.25,1.3,C.conc);motor(4.6,2.0,0,'x',1);Cx(2.8,2.0,0,.14,2.4,C.steel)}
+function fob(){for(const x of [-2.2,2.2])for(const z of [-2.2,2.2])B(x,0,z,.4,5.6,.4,C.steel);
+ Fr(0,3,0,3,.55,2.6,C.steel2);Cy(0,5.6,0,3,5,C.steel2);Fr(0,10.6,0,.45,3.1,.9,C.steel);
+ for(let k=0;k<12;k++){const a=k/12*2*PI;Seg([Math.cos(a)*3,11.5,Math.sin(a)*3],[Math.cos(a)*3,12.5,Math.sin(a)*3],.04,C.yel)}Tor(0,12.5,0,3,.05,C.yel,PI/2);
+ ladder(-3.3,0,11.5,PI/2);B(0,1.6,1.2,1.2,.9,3.4,C.dark)}
+function cyclones(){platform(0,0,6.5,6.5,7);Cy(0,7,0,.95,1.1,C.steel);
+ for(let k=0;k<6;k++){const a=k/6*2*PI,x=Math.cos(a)*2.1,z=Math.sin(a)*2.1;Cy(x,7.6,z,.34,1.0,C.steel2);Fr(x,5.6,z,.34,.08,2.0,0xd88a3c);
+  Seg([x*.42,7.6,z*.42],[x*.92,8.1,z*.92],.12,C.steel2);Seg([x,8.6,z],[x,9.3,z],.11,C.steel2)}
+ Tor(0,9.35,0,2.1,.17,C.steel2,PI/2);Tor(0,5.4,0,2.1,.3,C.steel,PI/2);stair(3.25,4.5,7,PI)}
+function pump(){B(0,0,0,2.8,.4,1.3,C.conc);Cz(-.7,1.05,0,.62,.5,C.steel2);Cx(.3,1.05,0,.24,1.2,C.dark);motor(1.7,1.05,0,'x',.75);Seg([-.7,1.6,0],[-.7,3.2,0],.15,C.pipeO);Seg([-1.6,.8,0],[-1.0,.8,0],.17,C.pipeO)}
+function vscreen(){for(const x of [-1.7,1.7])for(const z of [-1.05,1.05]){B(x,0,z,.6,.9+(x<0?.7:0),.6,C.conc);Cy(x,.9+(x<0?.7:0),z,.24,.7,C.yel)}
+ const s=new THREE.Group();s.position.set(0,2.0,0);s.rotation.z=-.22;CUR.add(s);const p=CUR;CUR=s;
+ B(0,0,1.05,4.6,1.0,.12,C.scr);B(0,0,-1.05,4.6,1.0,.12,C.scr);const d=mesh(GB,deckMat);d.scale.set(4.6,.06,2.0);d.position.set(0,.3,0);
+ B(-2.3,0,0,.6,1.3,2.2,C.scr);B(0,1.0,0,.45,.35,2.5,C.dark);Cz(-.3,1.55,0,.33,2.0,C.mot);Cz(.6,1.55,0,.33,2.0,C.mot);
+ CUR=p;Q(0,0,0,1,1,3.6,2,1.2,C.steel);TICK.push(t=>{s.position.y=2.0+Math.sin(t*55)*.03;s.position.x=Math.sin(t*55+1)*.025})}
+let HG=null;
+function helixGeos(){if(HG)return HG;class H extends THREE.Curve{constructor(ph){super();this.ph=ph}getPoint(t,o){o=o||new THREE.Vector3();const a=this.ph+t*5*2*PI;return o.set(.52*Math.cos(a),5.6-t*5,.52*Math.sin(a))}}
+ HG=[new THREE.TubeGeometry(new H(0),220,.15,6,false),new THREE.TubeGeometry(new H(PI),220,.15,6,false)];return HG}
+function spirals(){platform(0,0,7.4,3.8,6.4);const hg=helixGeos();
+ for(let i=0;i<4;i++)for(const z of [-.9,.9]){const x=-2.4+i*1.6;Cy(x,0,z,.07,6.4,C.mot);for(const g of hg){const m=mesh(g,C.cream);m.position.set(x,0,z)}B(x,0,z,1.2,.55,1.2,0xc9ced3)}
+ B(0,6.4,0,1.4,.8,1.4,C.steel);B(0,0,2.6,7.4,.5,.6,C.scr);stair(4.2,-1.0,6.4,PI)}
+function table(){for(const x of [-2,2])for(const z of [-.8,.8])B(x,0,z,.2,.9,.2,C.dark);
+ const s=new THREE.Group();s.position.set(0,.95,0);s.rotation.x=.06;CUR.add(s);const p=CUR;CUR=s;
+ B(0,0,0,4.6,.12,1.9,0xf2f0e8);for(let k=0;k<14;k++){const l=4.3*(1-k/20);B(-2.15+l/2,.12,-.85+k*.125,l,.05,.035,0x7f8790)}
+ B(0,-.1,1.05,4.6,.22,.22,C.scr);B(-1.4,.3,-.95,1.8,.22,.25,C.scr);CUR=p;const ph=rnd()*6;TICK.push(t=>{s.position.x=Math.sin(t*14+ph)*.06});
+ B(-2.8,.3,0,.8,.8,.7,C.steel);B(-3.7,0,0,.9,.4,.9,C.conc);motor(-3.7,.82,0,'x',.5)}
+function centrifugal(){B(0,0,0,2.4,.6,2.4,C.dark);Cy(0,.6,0,.95,1.0,C.white);Fr(0,1.6,0,1.05,.9,.8,C.cone);Cy(0,2.4,0,.4,.4,C.steel);motor(1.7,1.0,0,'x',.6);Seg([0,2.8,0],[0,4.2,0],.1,C.pipeO)}
+function flot(n,s){B((n-1)*s/2,0,0,n*s+.6,.5,s+.6,C.conc);const bb=[];TICK.push(t=>bb.forEach((b,k)=>{b.position.y=3.1+.09*Math.abs(Math.sin(t*1.8+k*1.7))}));
+ for(let i=0;i<n;i++){const x=i*s;B(x,.5,0,s-.08,2.6,s,C.flot);B(x,3.1,0,s-.3,.05,s-.3,C.cream);
+  for(let k=0;k<7;k++)bb.push(Sp(x+(rnd()-.5)*(s-.8),3.15,(rnd()-.5)*(s-.8),.12+rnd()*.12,0xf7f4ea));
+  Cy(x,3.1,0,.1,1.0,C.steel);B(x,3.8,0,1.0,.22,1.0,C.dark);Cy(x,4.02,0,.38,.85,C.mot);Cy(x,4.87,0,.24,.18,C.motD)}
+ B((n-1)*s/2,1.5,s/2+.45,n*s,.9,.8,C.flotD);
+ B((n-1)*s/2,3.05,-s/2-.6,n*s+.6,.1,1.1,C.grate);for(let i=0;i<=n;i++)B(-s/2+i*s,0,-s/2-1.1,.18,3.05,.18,C.steel);
+ rail(-s/2-.3,-s/2-1.15,(n-1)*s+s/2+.3,-s/2-1.15,3.1);stair(-s/2-1.0,-s/2-.6,3.1,PI/2)}
+function conditioner(r,h){Cy(0,0,0,r,h,0xdde6e1);Tor(0,h,0,r,.08,C.steel,PI/2);B(0,h,0,2*r+.4,.3,.5,C.dark);Cy(0,h+.3,0,.45,.55,0x6f7780);Cy(0,h+.85,0,.38,.85,C.mot)}
+function hims(){for(const x of [-1.5,1.5])for(const z of [-.7,.7])B(x,0,z,.2,.7,.2,C.dark);
+ Q(0,.7,0,2.4,.9,3.4,1.7,1.0,C.red);const s=new THREE.Group();s.position.set(0,1.95,0);CUR.add(s);const p=CUR;CUR=s;Cx(0,0,0,.66,3.2,0xc3c8cd);for(let k=0;k<8;k++){const a=k/8*2*PI;const m=mesh(GB,C.steel);m.scale.set(3.2,.06,.06);m.position.set(0,.67*Math.sin(a),.67*Math.cos(a))}CUR=p;SPIN.push({o:s,ax:'x',v:1.2});
+ Cx(-1.7,1.95,0,.72,.14,C.red);Cx(1.7,1.95,0,.72,.14,C.red);B(2.25,1.2,0,.6,1.0,.7,0x6f7780);motor(3.1,1.75,0,'x',.6);B(0,2.55,-.55,3.3,.4,.6,C.red)}
+function whims(){B(0,0,0,5.2,.8,3.4,C.dark);B(-1.75,.8,0,1.5,2.6,2.3,C.red);B(1.75,.8,0,1.5,2.6,2.3,C.red);
+ Cz(-1.75,2.1,0,1.0,2.5,C.copper);Cz(1.75,2.1,0,1.0,2.5,C.copper);
+ const s=new THREE.Group();s.position.set(0,3.9,0);CUR.add(s);const p=CUR;CUR=s;Tor(0,0,0,2.3,.38,0xbfc4ca);Cz(0,0,0,.38,.9,C.dark);
+ for(let k=0;k<8;k++){const a=k/8*2*PI;Seg([0,0,0],[2.2*Math.cos(a),2.2*Math.sin(a),0],.07,C.steel)}CUR=p;SPIN.push({o:s,ax:'z',v:.4});
+ for(const x of [-2.5,2.5])for(const z of [-1.5,1.5])B(x,.8,z,.25,5.7,.25,C.col);B(0,6.5,-1.5,5.2,.3,.3,C.col);B(0,6.5,1.5,5.2,.3,.3,C.col);
+ motor(0,6.0,1.9,'z',.6);B(0,6.2,0,.9,.5,.9,C.steel);B(0,.8,2.3,3.6,.9,1.0,C.steel)}
+function settler(){for(const x of [-1.5,1.5])for(const z of [-1.5,1.5])B(x,0,z,.25,3.3,.25,C.steel);Fr(0,2.8,0,2.3,.35,2.6,C.white);Cy(0,5.4,0,2.3,1.4,C.white);Tor(0,6.75,0,2.5,.18,C.steel,PI/2);Seg([0,2.8,0],[0,1.6,0],.12,C.pipeO);ladder(2.6,0,6.8,PI/2)}
+function fpress(L,s){B(-L/2-.4*s,0,0,.8*s,2.4*s,2.1*s,C.fp);B(L/2+.4*s,0,0,.8*s,2.4*s,2.1*s,C.fp);
+ Cx(0,2.15*s,-.95*s,.12*s,L+.8*s,C.steel);Cx(0,2.15*s,.95*s,.12*s,L+.8*s,C.steel);
+ const n=Math.floor(L/.24);for(let i=0;i<n;i++)B(-L/2+.15+i*.24,.35*s,0,.17,1.7*s,1.75*s,i%2?0xdcdcd5:0xc6c9c4);
+ Cx(L/2+1.4*s,1.3*s,0,.3*s,1.6*s,C.fp);B(L/2+1.5*s,0,1.7*s,1.1*s,1.0*s,.8*s,C.fp);B(0,0,0,L,.3*s,2.4*s,C.steel)}
+function thickener(r){Cy(0,0,0,r+.7,.8,C.conc);Cy(0,.8,0,r,3,0xd8dcdc);Cy(0,3.72,0,r-.12,.12,mat(C.water,{roughness:.25,metalness:.1}));
+ Tor(0,3.6,0,r+.35,.28,C.steel,PI/2);Tor(0,3.82,0,r,.07,C.steel2,PI/2);
+ const s=new THREE.Group();s.position.set(0,3.86,0);CUR.add(s);const p=CUR;CUR=s;B(0,0,0,2*r-1.4,.03,.28,C.dark);B(0,0,0,.28,.03,2*r-1.4,C.dark);CUR=p;SPIN.push({o:s,ax:'y',v:.15});
+ Cy(0,2.7,0,1.7,1.5,C.steel2);B(-r/2-.6,4.3,0,r+1.2,.22,1.6,C.grate);rail(-r-1.2,-.8,-1.2,-.8,4.5);rail(-r-1.2,.8,-1.2,.8,4.5);
+ for(const x of [-r*.5])B(x,0,0,.4,4.3,.4,C.steel);
+ Cy(0,4.5,0,1.2,1.2,C.mot);Cy(0,5.7,0,.7,.5,C.motD);stair(-r-1.8,-2.2,4.4,0)}
+function bldg(w,d,h,o){o=o||{};B(0,0,0,w,h,d,o.wall||C.wall);
+ if(o.flat)B(0,h,0,w+.5,.45,d+.5,o.roof||C.roof);else{const rh=Math.min(w,d)*.2,sh=new THREE.Shape();sh.moveTo(-d/2-.5,0);sh.lineTo(d/2+.5,0);sh.lineTo(0,rh);sh.lineTo(-d/2-.5,0);const g=new THREE.ExtrudeGeometry(sh,{depth:w+1,bevelEnabled:false});g.rotateY(PI/2);g.translate(-(w+1)/2,0,0);const m=mesh(g,o.roof||C.roof);m.position.y=h}
+ const fl=o.fl||1,nw=Math.max(1,Math.floor(w/4.6));for(let f=0;f<fl;f++)for(let i=0;i<nw;i++){const x=-w/2+(i+.5)*w/nw;for(const s of [-1,1])B(x,1.2+f*3.3,s*(d/2+.03),2,1.15,.06,C.glass)}
+ if(o.door)B(o.door,0,d/2+.05,o.dw||4,o.dh||4.2,.1,0x8b97a1)}
+function dumpTruck(){for(const x of [-2.6,-1.2,2.6])for(const z of [-1.3,1.3])Cz(x,.8,z,.8,.6,C.tire);
+ B(0,.8,0,7.4,.5,2.1,C.dark);B(2.9,1.3,0,1.6,1.7,2.4,C.truck);B(3.72,2.1,0,.06,.65,2.0,C.glass);B(1.6,3.0,0,4.6,.15,2.9,C.truck);
+ B(-.7,1.4,0,4.8,1.6,2.9,C.truck);B(-.7,2.9,0,4.4,.12,2.5,C.dark);rocks(-.7,2.9,0,1.3,7)}
+function loader(){for(const x of [-1.4,1.4])for(const z of [-1.1,1.1])Cz(x,.8,z,.8,.55,C.tire);B(-.3,.9,0,3.8,1.3,2.0,C.truck);B(-.6,2.2,0,1.5,1.4,1.6,0x6f8090);
+ Seg([1.2,1.8,.7],[2.6,.9,.7],.13,C.truck);Seg([1.2,1.8,-.7],[2.6,.9,-.7],.13,C.truck);B(3.0,.1,0,.9,1.0,2.6,C.dark)}
+function car(c){for(const x of [-1.3,1.3])for(const z of [-.8,.8])Cz(x,.35,z,.35,.25,C.tire);B(0,.35,0,4.2,.75,1.8,c||C.white);B(-.3,1.1,0,2.3,.6,1.6,C.glass)}
+function dozer(){B(0,0,-1.1,4,1,.7,C.tire);B(0,0,1.1,4,1,.7,C.tire);B(0,.6,0,3.2,1.2,1.6,C.truck);B(-.6,1.8,0,1.4,1.2,1.4,0x6f8090);B(2.4,0,0,.3,1.3,3.4,C.dark)}
+function tree(x,z,s){s=s||1;Cy(x,0,z,.25*s,2.4*s,C.trunk);const m=mesh(GI,mat(C.tree,{flatShading:true}));m.scale.set(2.1*s,2.2*s,2.1*s);m.position.set(x,3.9*s,z)}
+function palm(x,z,s){s=s||1;Cy(x,0,z,.2*s,7*s,0x9b7d5a);for(let k=0;k<7;k++){const a=k/7*2*PI+s,m=mesh(GB,C.palm);m.scale.set(3.4*s,.08,.7*s);m.position.set(x+Math.cos(a)*1.5*s,7*s-.4,z-Math.sin(a)*1.5*s);m.rotation.set(0,a,-.45)}}
+function lamp(x,z){Cy(x,0,z,.12,9,C.steel);B(x+.8,8.8,z,1.8,.12,.25,C.steel);B(x+1.6,8.6,z,.6,.2,.4,0xfaf3c0)}
+function hydrant(x,z){Cy(x,0,z,.2,.85,C.pipeR);Sp(x,.9,z,.22,C.pipeR)}
+
+function pingpong(g,a,b,period,ph){const l=g.userData.lbl,y=l?l.p.y:0;TICK.push(t=>{const f=.5-.5*Math.cos((t+(ph||0))*2*PI/period),x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;g.position.x=x;g.position.z=z;if(l)l.p.set(x,y,z)})}
+function follow(g,pts,v,off,closed){const seg=[];let tot=0;const n=closed===false?pts.length-1:pts.length;
+ for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);seg.push({a,b,L,s:tot});tot+=L}
+ TICK.push(t=>{const d=((t*v+off)%tot+tot)%tot;let s=seg[0];for(const q of seg)if(d>=q.s)s=q;const f=(d-s.s)/s.L;g.position.x=s.a[0]+(s.b[0]-s.a[0])*f;g.position.z=s.a[1]+(s.b[1]-s.a[1])*f;g.rotation.y=Math.atan2(-(s.b[1]-s.a[1]),s.b[0]-s.a[0])})}
+function person(vest,helm){const g=new THREE.Group(),p=CUR;CUR=g;const lL=new THREE.Group(),lR=new THREE.Group();lL.position.set(0,.9,-.12);lR.position.set(0,.9,.12);g.add(lL,lR);
+ CUR=lL;B(0,-.9,0,.17,.9,.16,0x2f3b4c);CUR=lR;B(0,-.9,0,.17,.9,.16,0x2f3b4c);CUR=g;
+ B(0,.88,0,.28,.62,.46,vest);B(0,.95,0,.3,.06,.47,0xf2f2f2);B(0,1.2,0,.3,.05,.47,0xf2f2f2);Sp(0,1.66,0,.15,0xd9a77f);const h=Sp(0,1.74,0,.175,helm);h.scale.y=.65;
+ CUR=p;p.add(g);g.userData.legs=[lL,lR];return g}
+const VEST=[0xf2832c,0xf2c12c,0x8fd14f],HELM=[0xffffff,0xf2c12c,0x2f63c4,0xd34d48];
+const crew={t:'Pekerja',a:'K3',d:'Pekerja dengan APD lengkap: helm, rompi reflektif, sepatu safety. Warna helm: putih = supervisor/engineer, kuning = operator, biru = teknisi/maintenance, merah = petugas K3.'};
+function standing(x,z,y,ry){const g=person(VEST[Math.floor(rnd()*3)],HELM[Math.floor(rnd()*4)]);g.position.set(x,y||0,z);g.rotation.y=ry||rnd()*6;g.userData.info=crew;PICK.push(g)}
+function walker(a,b,period,ph,y){const g=person(VEST[Math.floor(rnd()*3)],HELM[Math.floor(rnd()*4)]);g.position.y=y||0;g.userData.info=crew;PICK.push(g);const [lL,lR]=g.userData.legs;
+ TICK.push(t=>{const w=(t+ph)*2*PI/period,f=.5-.5*Math.cos(w),dir=Math.sin(w)>=0?1:-1;g.position.x=a[0]+(b[0]-a[0])*f;g.position.z=a[1]+(b[1]-a[1])*f;g.rotation.y=Math.atan2(-(b[1]-a[1])*dir,(b[0]-a[0])*dir);const sw=Math.sin(t*8+ph)*.5*Math.sin(w)*dir;lL.rotation.z=sw;lR.rotation.z=-sw})}
+// sky
+function skyTex(top,mid,bot){const c=document.createElement('canvas');c.width=4;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,top);g.addColorStop(.55,mid);g.addColorStop(1,bot);x.fillStyle=g;x.fillRect(0,0,4,256);return new THREE.CanvasTexture(c)}
+const SKY={day:skyTex('#8fb8e0','#cfdde6','#e3e8df'),night:skyTex('#060b1c','#18233d','#2b3447')};scene.background=SKY.day;scene.fog.color.set(0xe3e8df);
+const clouds=[];for(let k=0;k<14;k++){const g=new THREE.Group();scene.add(g);const p=CUR;CUR=g;const n=4+Math.floor(rnd()*4);for(let i=0;i<n;i++){const m=mesh(GI,mat(0xffffff,{flatShading:true,roughness:1}));m.castShadow=false;m.receiveShadow=false;const s=10+rnd()*12;m.scale.set(s*1.5,s*.6,s);m.position.set(i*14-n*7+rnd()*6,rnd()*5,rnd()*14-7)}CUR=p;g.position.set(-700+rnd()*1400,170+rnd()*80,-500+rnd()*800);clouds.push(g)}
+TICK.push((t,dt)=>{for(const g of clouds){g.position.x+=dt*5;if(g.position.x>750)g.position.x=-750}});
+function emitter(x,y,z,col,n,rate,rise,drift,s0,s1,a0){const ps=[];for(let i=0;i<n;i++){const m=new THREE.Mesh(GI,new THREE.MeshStandardMaterial({color:col,transparent:true,opacity:a0,depthWrite:false,flatShading:true,roughness:1}));scene.add(m);ps.push(m)}
+ TICK.push(t=>{ps.forEach((m,i)=>{const a=(t*rate+i/n)%1;m.position.set(x+drift[0]*a+Math.sin(i*3)*.4,y+rise*a,z+drift[1]*a);m.scale.setScalar(s0+s1*a);m.material.opacity=a0*(1-a)})})}
+const ARROWS=[],AG=new THREE.ConeGeometry(.5,1.25,12);
+function flow(name,desc,pts,k,r){r=r||.18;const c=FC[k];const info={t:name,a:'Alur proses · '+FCN[k],d:desc};const am=mat(new THREE.Color(c).multiplyScalar(.55).getHex());
+ G(0,0,0,info,()=>{Pipe(pts,r,c);for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+  if(Math.abs(b[1]-a[1])<.01&&a[1]>1.6){const n=Math.floor(L/8);for(let j=1;j<=n;j++){const t=j/(n+1);B(a[0]+(b[0]-a[0])*t,0,a[2]+(b[2]-a[2])*t,.2,a[1]-r,.2,C.steel)}}
+  if(L>3){const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize(),m=Math.max(1,Math.floor(L/9));for(let j=0;j<m;j++){const o=mesh(AG,am);o.castShadow=false;o.quaternion.setFromUnitVectors(UP,d);ARROWS.push({o,a,b,L,off:j/m})}}}});
+ let bi=0,bl=0;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);if(L>bl){bl=L;bi=i}}
+ const a=pts[bi],b=pts[bi+1],l=label(name,(a[0]+b[0])/2,Math.max(a[1],b[1])+1.4,(a[2]+b[2])/2,'flow',info);l.d.style.borderLeft='4px solid #'+new THREE.Color(c).getHexString()}
+/* ---------- new equipment ---------- */
+function jig(){B(0,0,0,4.4,.4,2.8,C.conc);for(const x of [-1.05,1.05]){Q(x,.4,0,.4,.4,1.8,2.2,1.6,C.steel);B(x,2,0,1.9,1.3,2.3,C.cone)}B(0,3.3,0,4.2,.12,2.5,C.grate);motor(0,2.6,1.7,'x',.5);const w=B(0,3.1,0,3.8,.1,2.1,mat(C.water,{roughness:.2}));TICK.push(t=>w.position.y=3.2+.12*Math.sin(t*7))}
+function dbox(){for(const x of [-1,1])for(const z of [-1,1])B(x,0,z,.25,4,.25,C.steel);B(0,4,0,2.6,1.6,2.6,C.yel);Q(0,3.2,0,.6,.6,2.4,2.4,.8,C.yel)}
+function dryer(L){B(0,0,0,L+3,.5,4,C.conc);for(const x of [-L/3,L/3])for(const z of [-.9,.9])B(x,.5,z,.8,1.2,.8,C.steel);
+ const d=new THREE.Group();d.position.set(0,2.7,0);d.rotation.z=-.04;CUR.add(d);const p=CUR;CUR=d;Cx(0,0,0,1.5,L,C.mill);for(const x of [-L/3,L/3])Tor(x,0,0,1.56,.22,C.dark,0,PI/2);Tor(0,0,0,1.62,.3,C.millD,0,PI/2);CUR=p;SPIN.push({o:d,ax:'x',v:.7});
+ B(-L/2-1.6,.5,0,2.2,3,3,C.red);Cy(-L/2-3,1.6,0,.35,1,C.dark);B(L/2+1.2,.5,0,2.2,3.8,3.4,C.steel2);Cy(L/2+1.2,4.3,0,.45,5.4,C.steel2);motor(0,1.2,2.4,'x',.8)}
+function hts(){for(const x of [-1.2,1.2])for(const z of [-1,1])B(x,0,z,.25,1.2,.25,C.dark);B(0,1.2,0,2.8,5,2.4,C.jaw);Q(0,6.2,0,1,1,2.6,2.2,1,C.jaw2);
+ for(let i=0;i<3;i++){const m=Cz(-.3,5.4-i*1.5,1.35,.55,.3,C.steel2);SPIN.push({o:m,ax:'y',v:2});Cz(.6,5.4-i*1.5,1.35,.12,.4,C.yel)}
+ Seg([-.8,1.3,0],[-1.6,.4,-1.4],.25,C.steel);Seg([.8,1.3,0],[1.6,.4,1.4],.25,C.steel);B(1.7,0,0,.8,1,.8,0x6f7780)}
+function bunker(c){B(0,0,-6,12,3,.6,C.conc);B(-6,0,0,.6,3,12,C.conc);B(6,0,0,.6,3,12,C.conc);B(0,3,0,13,.3,13,C.roof);for(const x of [-6,6])for(const z of [-6,6])B(x,0,z,.3,3,.3,C.steel);pile(0,-1,4.5,2.6,c)}
+
+/* ---------- site ---------- */
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(5000,5000),mat(C.grass));ground.rotation.x=-PI/2;ground.receiveShadow=true;scene.add(ground);
+B(-1280,0,0,2150,.4,3000,mat(C.water,{roughness:.2,metalness:.15}));B(-195,0,0,22,.24,3000,0xe8dcb2);
+B(4,0,0,372,.16,226,0xe2e1da);
+B(4,.16,47,372,.1,10,C.asph);for(let x=-180;x<190;x+=9)B(x,.27,47,4.2,.02,.25,C.yel);
+B(-176,.16,-30,58,.1,8,C.asph);B(-176,.16,8,8,.1,70,C.asph);
+B(4,.16,-44,368,.08,6,0xf1f0eb);
+for(let x=-170;x<=180;x+=30){lamp(x,53.5);hydrant(x+6,40.5)}
+const fx0=-182,fx1=190,fz0=-112,fz1=110;
+for(const [a,b] of [[[fx0,fz0],[fx1,fz0]],[[fx0,fz1],[fx1,fz1]],[[fx1,fz0],[fx1,38]],[[fx1,58],[fx1,fz1]],[[fx0,fz0],[fx0,-36]],[[fx0,-24],[fx0,40]],[[fx0,54],[fx0,fz1]]]){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.round(L/6);
+ for(let i=0;i<=n;i++){const t=i/n;B(a[0]+(b[0]-a[0])*t,0,a[1]+(b[1]-a[1])*t,.14,2.3,.14,C.steel)}for(const y of [.8,1.6,2.25])Seg([a[0],y,a[1]],[b[0],y,b[1]],.035,C.steel2)}
+for(let x=-178;x<=190;x+=9){(Math.round(x/9)%3?tree:palm)(x,fz0-6,.9);(Math.round(x/9)%4?tree:palm)(x,fz1+6,.9)}
+for(let z=-110;z<=110;z+=10){palm(-200,z+3,.9);if(z<34||z>62)tree(fx1+6,z,.9)}
+
+/* ---------- areas ---------- */
+const AREAS=[
+ {id:'a1',n:'Area 1 · Kapal Isap (Offshore)',s:'1 · Kapal isap',c:[-330,10],r:55,
+  d:'Kapal isap mengisap pasir laut bertimah dengan cutter dan pompa isap. Di atas kapal, revolving screen membuang kerikil/oversize, distribution box membagi umpan ke 4 jig. Konsentrat jig (timah aluvial) dikumpulkan ke bak konsentrat, sedangkan tailing pasir laut dibuang kembali ke laut lewat talang buritan.',
+  k:['Bekerja di atas air: life jacket wajib, ring buoy','Bagian berputar revolving screen & cutter: guarding, LOTO','Cuaca buruk: prosedur stop operasi dan evakuasi']},
+ {id:'a2',n:'Area 2 · Dermaga & Transport',s:'2 · Dermaga',c:[-205,-22],r:38,
+  d:'Tongkang membawa konsentrat timah aluvial dari kapal isap ke dermaga. Truk mengangkut konsentrat ke stockpile pabrik darat lewat gerbang dermaga, lalu loader mengumpankannya ke ore bin.',
+  k:['Tambat kapal: tali tambat, jarak aman','Lalu lintas truk: jalur satu arah, rambu kecepatan']},
+ {id:'a3',n:'Area 3 · Ore Bin & Shaking Table',s:'3 · Ore bin & meja',c:[-142,-6],r:36,pad:[-172,-40,-114,22],
+  d:'Ore bin menyangga umpan. Belt feeder/konveyor C1 membawa timah ke head box, lalu slurry dibagi ke 3 shaking table. Konsentrat meja (lebih bersih dan halus) dialirkan ke thickener; tailing meja dikirim ke area olah ulang tailing.',
+  k:['Lantai basah & licin: sepatu bot, grating','Mekanisme head motion: guarding']},
+ {id:'a4',n:'Area 4 · Thickener & Rotary Dryer',s:'4 · Dewatering & dryer',c:[-86,0],r:34,pad:[-112,-22,-58,22],
+  d:'Thickener mengendapkan konsentrat (dewatering); air overflow didaur ulang. Underflow dipompa ke rotary dryer berbahan bakar burner hingga benar-benar kering. Uap dan debu disaring lewat cerobong.',
+  k:['Permukaan panas dryer & burner: pelindung, rambu panas','Debu & gas buang: dust collector, masker']},
+ {id:'a5',n:'Area 5 · High Tension Separator',s:'5 · HTS',c:[-40,0],r:28,pad:[-56,-22,-26,22],
+  d:'Konsentrat kering diumpankan ke High Tension Separator (rotor bertegangan tinggi). Mineral konduktor (kasiterit, ilmenit) terlempar dari rotor; mineral non-konduktor (monasit, xenotim, zirkon) menempel dan jatuh terpisah. Masing-masing dibawa konveyor ke MIMS.',
+  k:['Tegangan tinggi ±30 kV: interlock pintu, grounding','Debu kering: ventilasi lokal']},
+ {id:'a6',n:'Area 6 · Medium Intensity Magnetic Separator',s:'6 · MIMS',c:[-14,0],r:28,pad:[-26,-22,-2,22],
+  d:'MIMS-1 memisahkan fraksi konduktor: ilmenit (magnetik) dan kasiterit (non-magnetik = konsentrat timah). MIMS-2 memisahkan fraksi non-konduktor: monasit-xenotim (magnetik) dan zirkon (non-magnetik). Empat produk dibawa konveyor ke bunker masing-masing.',
+  k:['Medan magnet: larangan alat pacu jantung, benda feromagnetik','Konveyor: pull-cord, guarding']},
+ {id:'a7',n:'Area 7 · Storage Timah & Tailing',s:'7 · Storage',c:[42,0],r:36,pad:[10,-30,80,30],
+  d:'Empat bunker menampung konsentrat timah (kasiterit) dan tailing mineral ikutan (ilmenit, monasit-xenotim, zirkon). Konsentrat timah dikemas lalu disimpan di gudang timah berpengamanan; mineral ikutan disimpan di gudang tailing.',
+  k:['Monasit bersifat radioaktif lemah: area terbatas, dosimeter','Forklift: jalur pejalan kaki terpisah']},
+ {id:'a8',n:'Area 8 · Pengolahan Ulang Tailing',s:'8 · Olah ulang tailing',c:[-110,-74],r:40,pad:[-150,-98,-70,-52],
+  d:'Tailing shaking table diolah ulang dengan spiral, shaking table, dan jig untuk mengambil sisa timah halus. Konsentrat hasil olah ulang dikembalikan ke ore bin; pasir sisa ditimbun di stockpile tailing pasir.',
+  k:['Kolam & lantai basah: pagar, ring buoy','Pipa di atas kepala: helm, rambu clearance']},
+ {id:'a9',n:'Area 9 · Fasilitas Pendukung',s:'9 · Fasilitas',c:[10,82],r:110,
+  d:'Kantor utama, mushalla, kantin, lounge karyawan, klinik, bengkel, gudang perlengkapan K3, parkir kendaraan karyawan, serta gerbang masuk dan keluar di sisi timur.',
+  k:['Titik kumpul darurat di parkir karyawan','Gudang K3: APD, APAR, tandu, spill kit']},
+ {id:'a10',n:'Area 10 · Parkir Alat Berat',s:'10 · Parkir alat berat',c:[132,-72],r:40,pad:[95,-100,170,-46],
+  d:'Area parkir dan servis ringan dozer, wheel loader, dan dump truck pabrik.',
+  k:['Blind spot alat berat: jarak aman, klakson mundur','Tumpahan oli: drip tray, spill kit']}];
+for(const a of AREAS)if(a.pad){const [x0,z0,x1,z1]=a.pad;B((x0+x1)/2,.16,(z0+z1)/2,x1-x0,.1,z1-z0,C.pad)}
+const [A1,A2,A3,A4,A5,A6,A7,A8,A9,A10]=AREAS.map(a=>a.n);
+
+/* Area 1 · ship */
+G(-330,10,0,{t:'Kapal isap',a:A1,d:'Kapal isap (cutter suction dredge) ±70 m, mengisap pasir laut bertimah dari dasar laut.'},()=>{
+ B(0,-1,0,66,3.9,18,C.red);B(0,2.4,0,66,.5,18,C.white);B(0,2.9,0,64,.15,17,0x9aa3ab);Q(-35.5,-1,0,4,18,4,12,3.9,C.red);
+ B(27,3,0,9,4,12,C.white);B(27,7,0,6.5,3,9,C.white);B(27,7.9,0,6.7,1,9.2,C.glass);Cy(27,10,0,.2,6,C.steel);
+ for(const z of [-5,5])Seg([-30,3,z],[-33,14,0],.3,C.yel);Seg([-33,13,0],[-46,0,0],.8,C.yel);
+ const cg=new THREE.Group();cg.position.set(-47,.2,0);CUR.add(cg);let p=CUR;CUR=cg;Sp(0,0,0,1.5,C.dark);for(let k=0;k<6;k++){const a=k*PI/3;Seg([-1.6,0,0],[1.6,1.3*Math.cos(a),1.3*Math.sin(a)],.12,C.yel)}CUR=p;SPIN.push({o:cg,ax:'x',v:3});
+ Pipe([[-33,12,0],[-26,4,0],[-21,4,0],[-21,9,0]],.45,C.pipeO);B(-24,3,0,3,1.6,2,C.steel2);
+ Pipe([[18,4,6],[30,4,8.6],[38,1.4,8.6],[40,-.5,8.6]],.5,0x9a6b45);B(0,3,-6.5,4,2.2,3,C.steel2)});
+label('Kapal isap',-330,16,10,'eq',{t:'Kapal isap',a:A1,d:'Kapal isap timah.'});
+const ON=(g,y)=>{g.position.y=y;return g};
+ON(U('Revolving screen',A1,'Trommel berputar memisahkan oversize (kerikil, kayu, kulit kerang) yang dibuang ke laut; undersize turun ke distribution box.',-344,10,13,()=>trommel()),3);
+ON(U('Distribution box',A1,'Bak pembagi yang membagi undersize screen secara merata ke 4 jig.',-331,10,10,()=>dbox()),3);
+[[-320,4],[-320,16],[-310,4],[-310,16]].forEach(([x,z],i)=>ON(U('Jig '+(i+1),A1,'Jig pulsasi memisahkan butir timah (berat jenis ±7) dari pasir laut. Konsentrat turun lewat hutch, tailing pasir meluap ke talang buang.',x,z,7.5,()=>jig()),3));
+U('Bak konsentrat kapal',A1,'Bak penampung konsentrat timah aluvial sebelum dipindah ke tongkang.',-330,3.5,8,()=>{});
+emitter(-288,.5,18.6,0xc9b98a,12,.3,1.5,[10,10],1,4,.55);
+
+/* Area 2 · jetty & transport */
+G(-214,-20,0,{t:'Dermaga',a:A2,d:'Dermaga beton tempat tongkang bongkar konsentrat.'},()=>{B(0,0,0,36,1.4,8,C.conc);for(let x=-16;x<=16;x+=4)for(const z of [-3.5,3.5])Cy(x,-2,z,.35,2,C.conc);B(-10,1.4,2,3,2,3,0x6f7780)});
+label('Dermaga',-214,5,-20,'eq',{t:'Dermaga',a:A2,d:'Dermaga bongkar konsentrat.'});
+const BG=U('Tongkang konsentrat',A2,'Tongkang membawa konsentrat timah aluvial dari kapal isap ke dermaga.',-300,-12,5,()=>{B(0,-.6,0,18,1.8,7,0x3e6fa8);pile(0,0,3,2.4,0x55524c);B(-9,1.2,0,3,2.4,4,C.white)});
+pingpong(BG,[-312,-10],[-244,-26],26);
+const TR=U('Truk konsentrat',A2,'Truk mengangkut konsentrat dari dermaga ke stockpile pabrik darat.',-200,-31,6,()=>dumpTruck());pingpong(TR,[-200,-31],[-170,-31],12,3);
+G(-182,-30,0,{t:'Gerbang dermaga',a:A2,d:'Gerbang khusus jalur truk dari dermaga.'},()=>{for(const z of [-6,6])B(0,0,z,.8,5,.8,C.yel);B(0,5,0,1,.8,13,C.yel)});
+
+/* Area 3 */
+G(-165,-14,0,{t:'Stockpile timah aluvial',a:A3,d:'Timbunan konsentrat timah aluvial dari kapal isap.'},()=>{pile(0,0,6,3.4,0x55524c)});
+const LD=U('Wheel loader',A3,'Loader memindahkan timah dari stockpile ke ore bin.',-162,-4,5,()=>loader());pingpong(LD,[-164,-4],[-162,4],8);
+U('Ore bin',A3,'Bin baja penyangga umpan, dilengkapi grizzly dan belt feeder di bawahnya.',-156,-6,13,()=>{for(const x of [-2.5,2.5])for(const z of [-2.5,2.5])B(x,0,z,.4,5,.4,C.steel);Q(0,4,0,1.2,1.2,6.4,6.4,3.4,C.steel2);B(0,7.4,0,6.4,2,6.4,C.steel2);for(let i=0;i<8;i++)B(-2.8+i*.8,9.5,0,.14,.2,6.2,C.yel);ladder(3.6,0,9.4,PI/2)});
+Conv([-154,2.4,-6],[-139,6.6,-6],convInfo('C1'),{load:0x55524c});
+U('Head box',A3,'Bak pencampur air + pembagi umpan ke shaking table.',-137,-6,9,()=>{for(const x of [-.8,.8])B(x,0,0,.25,5,.25,C.steel);B(0,5,0,2,1.4,2,C.pipeO)});
+[-14,-6,2].forEach((z,i)=>U('Shaking table '+(i+1),A3,'Meja goyang memisahkan timah halus berdasarkan berat jenis; menghasilkan konsentrat lebih bersih dan halus.',-128,z,3.6,()=>table()));
+
+/* Area 4 */
+U('Thickener',A4,'Thickener Ø12 m untuk dewatering konsentrat; overflow air daur ulang.',-100,0,7,()=>thickener(6));
+U('Pompa underflow',A4,'Pompa slurry kental dari thickener ke rotary dryer.',-92,12,4,()=>pump());
+U('Rotary dryer',A4,'Pengering putar berbahan bakar burner; konsentrat keluar dengan kadar air <0,5%.',-74,0,7,()=>dryer(16));
+emitter(-64.8,10,0,0xdfe3e6,10,.3,8,[4,-3],.5,2.6,.45);
+Conv([-63,1.4,0],[-47,7.4,0],convInfo('C2'),{load:0x4b4f57});
+
+/* Area 5-6 */
+U('High tension separator',A5,'HTS: pemisahan konduktor/non-konduktor dengan rotor bertegangan tinggi.',-44,0,9,()=>hts());
+Conv([-42,1.2,-2.5],[-24,3.6,-10],convInfo('C3 (konduktor)'),{w:.8,load:0x3a3a3f});
+Conv([-42,1.2,2.5],[-24,3.6,10],convInfo('C4 (non-konduktor)'),{w:.8,load:0xc9b07a});
+U('MIMS-1 (konduktor)',A6,'Medium intensity magnetic separator untuk fraksi konduktor.',-20,-10,4,()=>hims());
+U('MIMS-2 (non-konduktor)',A6,'Medium intensity magnetic separator untuk fraksi non-konduktor.',-20,10,4,()=>hims());
+const BK=[['Bunker konsentrat timah (kasiterit)',-18,0x3a3a3f,-11,'C5'],['Bunker tailing ilmenit',-6,0x23262b,-9,'C6'],['Bunker tailing monasit-xenotim',6,0xc98d4a,9,'C7'],['Bunker tailing zirkon',18,0xe3dccb,11,'C8']];
+for(const [n,z,c,z0,cn] of BK){Conv([-16,1.2,z0],[18,3.4,z],convInfo(cn),{w:.8,load:c});U(n,A7,'Penyimpanan hasil MIMS.',24,z,6,()=>bunker(c))}
+U('Gudang konsentrat timah',A7,'Konsentrat timah dikemas jumbo bag, ditimbang, dan disimpan untuk dikirim ke smelter.',58,-14,10,()=>{bldg(18,14,6,{door:0,dw:4,dh:4});for(let i=0;i<4;i++)B(-4.5+i*3,0,10,2,2,2,0x3a3a3f)});
+U('Gudang tailing mineral ikutan',A7,'Gudang ilmenit, monasit-xenotim, dan zirkon dalam jumbo bag terpisah.',58,14,10,()=>bldg(18,14,6,{door:0,dw:4,dh:4,roof:0xc9a76a}));
+
+/* Area 8 */
+U('Spiral olah ulang',A8,'Spiral konsentrator mengambil timah sisa dari tailing meja.',-132,-74,9,()=>spirals());
+U('Shaking table olah ulang 1',A8,'Meja goyang pembersih konsentrat spiral.',-114,-82,3.6,()=>table());
+U('Shaking table olah ulang 2',A8,'Meja goyang pembersih konsentrat spiral.',-114,-70,3.6,()=>table());
+U('Jig olah ulang',A8,'Jig untuk butir timah kasar dari tailing.',-100,-76,5,()=>jig());
+U('Pompa tailing',A8,'Pompa pengumpan sirkuit olah ulang.',-140,-62,4,()=>pump());
+G(-82,-80,0,{t:'Stockpile tailing pasir',a:A8,d:'Pasir sisa olah ulang, dipakai untuk reklamasi/urug.'},()=>{pile(0,0,8,4,C.res);pile(-2,12,6,3,C.resD)});
+G(-130,-104,0,{t:'Kolam air proses',a:A8,d:'Kolam air daur ulang dari overflow thickener.'},()=>{B(0,0,0,22,.6,8,C.conc);B(0,.6,0,20,.05,6,mat(C.water,{roughness:.2}))});
+
+/* flows */
+const FC={o:C.pipeO,sn:0x8b5fc7,t:0x9a6b45,s:0xb9a12a,m:0x4d5560,f:0xd46aa6,b:C.pipeB,g:C.pipeG};
+const FCN={o:'Slurry umpan timah',sn:'Konsentrat timah',t:'Tailing pasir',s:'Oversize',m:'Ilmenit',f:'Zirkon/monasit',b:'Air baku',g:'Air daur ulang'};
+
+flow('Isap pasir → revolving screen','Pasir laut bertimah dipompa dari cutter ke revolving screen.',[[-351,12,10],[-351,12,14],[-346,10,14]],'o');
+flow('Undersize → distribution box','Undersize screen turun ke distribution box.',[[-338,6,12],[-333,8.6,12]],'o');
+flow('Distribution box → jig','Umpan dibagi ke 4 jig.',[[-329,7.2,10],[-315,7.2,10],[-315,7.2,4],[-315,7,16]],'o');
+flow('Konsentrat jig → bak konsentrat','Timah aluvial hasil jig dikumpulkan.',[[-320,3.4,1.6],[-328,3.4,1.6],[-328,3.4,3.5]],'sn');
+flow('Tailing jig → laut','Pasir laut (tailing) dibuang kembali ke laut lewat buritan.',[[-310,6.6,16],[-302,6.6,16],[-302,4,16]],'t');
+flow('Head box → shaking table','Slurry dibagi ke 3 meja.',[[-137,6.4,-7],[-133,6.4,-7],[-133,6.4,-14],[-133,6.4,2],[-131,2,2]],'o');
+flow('Konsentrat meja → thickener','Konsentrat timah halus ke thickener.',[[-125.6,.8,3],[-118,.8,3],[-118,4.6,3],[-104,4.6,3],[-102,4.2,1]],'sn');
+flow('Tailing meja → olah ulang','Tailing shaking table dikirim ke area olah ulang.',[[-130,.6,-16],[-130,.6,-26],[-140,.6,-26],[-140,5,-26],[-140,5,-62],[-140,3.2,-62]],'t');
+flow('Underflow thickener → pompa','Slurry kental ke pompa.',[[-100,.8,6.5],[-100,.8,12],[-93,.8,12]],'sn');
+flow('Pompa → rotary dryer','Umpan basah ke dryer.',[[-91.3,3.2,12],[-91.3,5.6,12],[-84,5.6,12],[-84,5.6,0],[-83,4.4,0]],'sn');
+flow('Overflow thickener → kolam air proses','Air jernih didaur ulang.',[[-106,3.7,-3],[-108,.6,-3],[-108,.6,-44],[-124,.6,-44],[-124,.6,-100]],'g',.15);
+flow('Air proses → head box','Air proses untuk pengenceran di head box.',[[-136,.6,-100],[-146,.6,-100],[-146,.6,-44],[-146,6,-44],[-146,6,-6],[-138,6,-6]],'g',.15);
+flow('Konsentrat olah ulang → ore bin','Timah hasil olah ulang kembali ke ore bin.',[[-111,.8,-68],[-106,.8,-64],[-106,7,-64],[-160,7,-64],[-160,7,-20],[-157,10,-8]],'sn');
+flow('Tailing olah ulang → stockpile','Pasir sisa ke stockpile tailing.',[[-98,4,-76],[-88,1.2,-78]],'t');
+
+/* Area 9 · support */
+const sup=[['Bengkel',-140,84,34,22,8,{door:0,dw:6,dh:6},'Bengkel mekanik, listrik, dan las untuk perawatan alat.'],
+ ['Gudang perlengkapan K3',-105,82,18,14,5,{roof:0xd34d48,door:0,dw:3},'Penyimpanan APD, APAR, tandu, spill kit, dan rambu.'],
+ ['Klinik',-80,82,16,14,5,{flat:true,wall:0xf3f3f1},'Klinik P3K dan ambulans siaga.'],
+ ['Kantin',-55,82,18,16,5,{},'Kantin karyawan.'],
+ ['Lounge karyawan',-30,82,16,14,5,{flat:true,roof:0x7fb3a6},'Ruang istirahat karyawan.'],
+ ['Mushalla',-6,84,13,13,5,{flat:true},'Tempat ibadah karyawan dengan tempat wudhu.'],
+ ['Kantor utama',35,82,44,20,7,{flat:true,fl:2,door:0,dw:5},'Kantor manajemen, engineering, administrasi, dan ruang kontrol.']];
+for(const [n,x,z,w,d,h,o,ds] of sup)U(n,A9,ds,x,z,h+(o.flat?2:4.5),()=>bldg(w,d,h,o));
+G(-6,84,0,null,()=>{const m=Sp(0,5.4,0,4,0x3f9a7a);m.scale.y=.7;Cy(5,0,5,.5,11,C.white);Sp(5,11.3,5,.7,0x3f9a7a)});
+G(110,84,0,{t:'Parkir kendaraan karyawan',a:A9,d:'Parkir mobil dan motor karyawan; juga titik kumpul darurat.'},()=>{B(0,.16,0,50,.08,26,0xb9bdc2);for(let i=0;i<9;i++)B(-20+i*5,.25,-3,.15,.02,6,C.white);
+ for(let i=0;i<8;i++)G(-17.5+i*5,-3.5,PI/2,null,()=>car([0xf1f1ee,0xd04b4b,0x3e6fa8,0x9aa3ab,0x2f3a44][i%5]));B(16,.25,8,12,.03,8,0x3fa35a)});
+label('Parkir karyawan',110,4,84,'eq',{t:'Parkir kendaraan karyawan',a:A9,d:'Parkir mobil dan motor karyawan.'});
+for(const [n,z] of [['Gerbang masuk',42],['Gerbang keluar',54]])U(n,A9,n+' dengan pos satpam, portal palang, dan kontrol akses.',184,z,7,()=>{B(0,0,-5.6,.8,5,.8,C.yel);B(0,0,5.6,.8,5,.8,C.yel);B(0,5,0,1,.8,12,C.yel);B(-1,1,0,.2,.2,9,C.red);bldg(4,4,3,{flat:true})});
+
+/* Area 10 */
+[[110,-62,'d'],[120,-62,'d'],[130,-62,'l'],[140,-62,'l'],[112,-84,'t'],[128,-84,'t'],[144,-84,'t'],[158,-70,'d']].forEach(([x,z,k])=>G(x,z,PI/2,{t:{d:'Bulldozer',l:'Wheel loader',t:'Dump truck'}[k],a:A10,d:'Alat berat diparkir di luar jam kerja.'},()=>({d:dozer,l:loader,t:dumpTruck})[k]()));
+label('Parkir alat berat',132,6,-72,'eq',{t:'Parkir alat berat',a:A10,d:'Area parkir alat berat.'});
+
+/* life */
+for(const [c,off,z,v] of [[0xf1f1ee,0,49.5,-11],[0x3e6fa8,150,49.5,-11],[0xd04b4b,60,44.5,9],[0x9aa3ab,250,44.5,9]]){const g=G(0,0,0,null,()=>car(c));g.position.z=z;g.rotation.y=v<0?PI:0;TICK.push(t=>{g.position.x=v<0?190-(t*11+off)%370:-180+(t*9+off)%370})}
+for(const [x,z,y] of [[-160,0],[-126,-10],[-124,6],[-98,10],[-70,4],[-46,4],[-18,0],[26,0],[56,-4],[-112,-76],[-128,-66],[-330,2,3],[-318,10,3],[-308,10,3],[-212,-16,1.4],[30,70],[-56,72],[184,48]])standing(x,z,y);
+walker([-170,40],[60,40],40,0);walker([-60,64],[60,64],40,9);walker([-150,-8],[-120,-8],16,3);walker([-40,10],[-10,10],14,5);walker([-340,4,],[-314,4],14,2,3);walker([20,-26],[60,-26],18,4);
+
+// night mode
+const NL=[];for(const [x,z] of AREAS.map(a=>a.c)){const l=new THREE.PointLight(0xffd59a,0,110,1.6);l.position.set(x,16,z);scene.add(l);NL.push(l)}
+let night=false;
+function setNight(on){night=on;scene.background=on?SKY.night:SKY.day;scene.fog.color.set(on?0x2b3447:0xe3e8df);hemi.intensity=on?.18:.62;hemi.color.set(on?0x8ea6d8:0xffffff);sun.intensity=on?.12:.62;sun.color.set(on?0x9db4ff:0xffffff);
+ for(const l of NL)l.intensity=on?1.3:0;mat(C.glass).emissive.set(on?0xffcf7a:0x000000);mat(C.glass).emissiveIntensity=.9;mat(0xfaf3c0).emissive.set(on?0xfff1b0:0x000000);
+ for(const k of ['o','sn','t','s','m','f','b','g'])mat(FC[k]).emissive.set(on?new THREE.Color(FC[k]).multiplyScalar(.35):new THREE.Color(0))}
+
+/* area labels */
+for(const a of AREAS)label(a.n,a.c[0],a.id==='a9'?18:a.id==='a11'?14:17,a.c[1]+(a.id==='a3'||a.id==='a2'?-14:a.id==='a11'?-14:0),'area',a);
+
+/* ---------- interaction ---------- */
+const info=$('#info'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function showInfo(o){if(o.k)info.innerHTML=`<h2>${esc(o.n)}</h2><p>${esc(o.d)}</p><div class="ar">Bahaya & pengendalian K3</div><ul>${o.k.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+ else info.innerHTML=`<h2>${esc(o.t)}</h2><div class="ar">${esc(o.a)}</div><p>${esc(o.d)}</p>`}
+let fly=null;
+function flyCam(pos,tgt,ms){fly={t0:performance.now(),ms:ms||1700,p0:cam.position.clone(),t0v:ctl.target.clone(),p1:pos,t1:tgt}}
+function flyTo(p,d){const dir=cam.position.clone().sub(ctl.target).normalize();const t=new THREE.Vector3(p.x,Math.max(0,p.y-4),p.z);flyCam(t.clone().add(dir.multiplyScalar(d)),t)}
+const OV={p:new THREE.Vector3(-60,360,420),t:new THREE.Vector3(-80,0,-5)};
+const OVH=`<h2>Plant layout 3D</h2><div class="ar">Timah aluvial laut · klik area atau alat untuk detail</div><p>Alur: kapal isap → revolving screen → distribution box → jig (tailing pasir ke laut) → tongkang → dermaga → ore bin → shaking table → thickener → rotary dryer → high tension separator → MIMS konduktor &amp; MIMS non-konduktor → bunker konsentrat timah &amp; tailing mineral ikutan. Tailing meja diolah ulang (spiral, meja, jig) dan konsentratnya kembali ke ore bin.</p><div class="ar">Warna pipa (panah = arah aliran)</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px">${Object.keys(FC).map(k=>`<span><i style="display:inline-block;width:14px;height:6px;border-radius:3px;vertical-align:middle;margin-right:5px;background:#${new THREE.Color(FC[k]).getHexString()}"></i>${esc(FCN[k])}</span>`).join('')}</div>`;
+info.innerHTML=OVH;
+function goArea(id){const nav=[...document.querySelectorAll('#nav button')];nav.forEach(b=>b.classList.toggle('on',b.dataset.id===id));
+ if(id==='ov'){flyCam(OV.p.clone(),OV.t.clone());info.innerHTML=OVH;return}
+ const a=AREAS.find(x=>x.id===id);const t=new THREE.Vector3(a.c[0],2,a.c[1]);flyCam(new THREE.Vector3(a.c[0]+a.r*.55,a.r*.85+8,a.c[1]+a.r*1.25),t);showInfo(a)}
+const nav=$('#nav');nav.innerHTML=`<button type="button" data-id="ov" class="on">Ikhtisar</button>`+AREAS.map(a=>`<button type="button" data-id="${a.id}">${esc(a.s)}</button>`).join('');
+nav.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stopTour();goArea(b.dataset.id)});
+let tour=null,ti=0;const tb=$('#tour');
+function stopTour(){if(tour){clearInterval(tour);tour=null;tb.classList.remove('on');tb.textContent='Tur otomatis'}}
+tb.addEventListener('click',()=>{if(tour){stopTour();return}tb.classList.add('on');tb.textContent='Hentikan tur';ti=0;goArea(AREAS[0].id);tour=setInterval(()=>{ti=(ti+1)%(AREAS.length+1);goArea(ti===AREAS.length?'ov':AREAS[ti].id)},7500)});
+let showEq=true;const lbb=$('#lbl');lbb.addEventListener('click',()=>{showEq=!showEq;lbb.classList.toggle('on',showEq)});
+const ngb=$('#ngt');ngb.addEventListener('click',()=>{setNight(!night);ngb.classList.toggle('on',night)});
+let showFl=false;const flb=$('#flw');flb.addEventListener('click',()=>{showFl=!showFl;flb.classList.toggle('on',showFl)});
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let down=null;
+cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;mv.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(PICK,true)[0];if(!h)return;let o=h.object;while(o&&!o.userData.info)o=o.parent;if(o){showInfo(o.userData.info);stopTour()}});
+cv.addEventListener('dblclick',e=>{mv.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(PICK,true)[0];if(h){stopTour();flyTo(h.point,30)}});
+ctl.addEventListener('start',()=>{fly=null});
+
+/* ---------- loop ---------- */
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+cam.position.copy(OV.p);ctl.target.copy(OV.t);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const v=new THREE.Vector3();let last=performance.now();
+function frame_(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(fly){let k=Math.min(1,(now-fly.t0)/fly.ms);const e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;cam.position.lerpVectors(fly.p0,fly.p1,e);ctl.target.lerpVectors(fly.t0v,fly.t1,e);if(k>=1)fly=null}
+ if(!still){for(const s of SPIN)s.o.rotation[s.ax]+=s.v*dt;const ts=now/1000;for(const f of TICK)f(ts,dt)}
+ const tt=still?0:now/1000;for(const A of ARROWS){const f=(A.off+tt*3/A.L)%1;A.o.position.set(A.a[0]+(A.b[0]-A.a[0])*f,A.a[1]+(A.b[1]-A.a[1])*f,A.a[2]+(A.b[2]-A.a[2])*f)}
+ ctl.update();R.render(scene,cam);
+ const W=innerWidth,H=innerHeight;
+ for(const l of LB){v.copy(l.p).project(cam);const dist=cam.position.distanceTo(l.p);
+  const vis=v.z<1&&Math.abs(v.x)<1.1&&Math.abs(v.y)<1.1&&(l.kind==='area'||(l.kind==='eq'&&showEq&&dist<260)||(l.kind==='flow'&&showFl&&dist<320));
+  if(!vis){if(l.on){l.d.style.display='none';l.on=false}continue}
+  if(!l.on){l.d.style.display='block';l.on=true}
+  const fs=l.kind==='area'?Math.max(12,Math.min(20,3600/dist)):Math.max(9,Math.min(13,1500/dist));
+  l.d.style.fontSize=fs.toFixed(1)+'px';l.d.style.zIndex=l.kind==='area'?100000:Math.round(10000-dist);
+  l.d.style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px) translate(-50%,-100%)`}
+ requestAnimationFrame(frame_)}
+for(const l of LB){l.d.style.display='none';l.on=false}
+for(const f of TICK)f(5,0);
+requestAnimationFrame(frame_);
+$('#load').remove();
+}
+</script>
+</body>
+</html>
